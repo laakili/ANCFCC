@@ -1,10 +1,10 @@
 # Modèles BINA Footprint
 
-Les poids ne sont pas dans le dépôt git (3,3 Go). Ils sont livrés à part par le CRTS
-(disque, clé USB, rsync ou lien de téléchargement), puis installés avec :
+Les poids ne sont pas dans le dépôt git (3,3 Go). Ils sont publiés dans la release GitHub
+`models-v1.0`, avec BINA-Seg découpé en deux morceaux, et installés avec :
 
 ```bash
-./scripts/fetch_models.sh <source>
+./scripts/fetch_models.sh github                    # ou : ./scripts/fetch_models.sh /media/usb/bina_footprint_models
 ```
 
 | Fichier | Modèle | Taille |

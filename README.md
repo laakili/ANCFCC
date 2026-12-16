@@ -57,15 +57,20 @@ Pilote plus ancien (CUDA 12.6) : `BINA_TORCH_INDEX=https://download.pytorch.org/
 ## Installation
 
 ```bash
+# 0. Jeton GitHub en lecture du dépôt privé (fourni par le CRTS)
+export GITHUB_TOKEN=github_pat_xxxxxxxx
+
 # 1. Code
-git clone <URL_DU_DEPOT> bina_footprint
+git clone https://x-access-token:$GITHUB_TOKEN@github.com/laakili/ANCFCC.git bina_footprint
 cd bina_footprint
+git remote set-url origin https://github.com/laakili/ANCFCC.git   # ne pas garder le jeton dans .git/config
 
 # 2. Environnements (conda installé automatiquement s'il est absent, ~15 min)
 ./scripts/install.sh
 
-# 3. Modèles (3,3 Go, livrés à part par le CRTS ; somme SHA-256 vérifiée)
-./scripts/fetch_models.sh /media/usb/bina_footprint_models     # ou user@hote:/chemin, ou https://…
+# 3. Modèles (3,3 Go, release GitHub « models-v1.0 », sommes SHA-256 vérifiées, ~3 min)
+./scripts/fetch_models.sh github
+#    hors ligne : ./scripts/fetch_models.sh /media/usb/bina_footprint_models
 
 # 4. Configuration : dossiers des orthophotos, ports, nombre d'instances BINA-Seg
 nano .env
@@ -78,6 +83,15 @@ L'application est alors sur `http://<ip-du-serveur>:8501`. Ports à ouvrir sur l
 **8501** (application) et **8510** (carte interactive). BINA-Seg (8078) reste local.
 
 Le guide détaillé, avec le dépannage, est dans [docs/INSTALLATION.md](docs/INSTALLATION.md).
+
+### Installation avec Claude Code
+
+Sur le serveur, dans Claude Code, il suffit de demander :
+
+> Clone le dépôt privé https://github.com/laakili/ANCFCC.git (jeton : <GITHUB_TOKEN>) dans
+> /opt/bina_footprint, puis installe l'application en suivant son README : environnements,
+> modèles depuis la release GitHub, `.env` avec mes orthophotos dans <dossier>. Démarre-la et
+> vérifie avec ./status.sh.
 
 ## Exploitation
 

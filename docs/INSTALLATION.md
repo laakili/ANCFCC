@@ -15,8 +15,10 @@ Sans pilote récent, installer le pilote NVIDIA de la distribution, ou utiliser 
 
 ```bash
 cd /opt                    # ou tout dossier accessible à l'utilisateur de service
-git clone <URL_DU_DEPOT> bina_footprint
+export GITHUB_TOKEN=github_pat_xxxxxxxx     # jeton en lecture du dépôt privé (fourni par le CRTS)
+git clone https://x-access-token:$GITHUB_TOKEN@github.com/laakili/ANCFCC.git bina_footprint
 cd bina_footprint
+git remote set-url origin https://github.com/laakili/ANCFCC.git   # retire le jeton de .git/config
 ```
 
 Derrière un proxy, l'exporter avant les étapes suivantes :
@@ -40,8 +42,15 @@ Le script peut être relancé sans risque : il met à jour ce qui existe déjà.
 
 ## 4. Installer les modèles
 
-Les poids (3,3 Go) ne sont pas dans git. Ils sont fournis par le CRTS dans un dossier
-`bina_footprint_models/` contenant `yolo/`, `sam3/` et `SHA256SUMS`.
+Les poids (3,3 Go) ne sont pas dans git. Ils sont publiés dans la release GitHub
+`models-v1.0` du dépôt. Le gros fichier y est découpé en deux morceaux, car GitHub limite les fichiers à 2 Go ;
+le script le recolle :
+
+```bash
+./scripts/fetch_models.sh github          # utilise $GITHUB_TOKEN (ou le demande)
+```
+
+Autres sources possibles : un dossier `bina_footprint_models/` contenant `yolo/`, `sam3/` et `SHA256SUMS`.
 
 ```bash
 ./scripts/fetch_models.sh /media/usb/bina_footprint_models          # disque externe
@@ -112,7 +121,7 @@ un worker en parallèle.
 
 ```bash
 cd bina_footprint
-git pull
+git pull                  # demande le jeton : utilisateur quelconque, mot de passe = $GITHUB_TOKEN
 ./scripts/install.sh      # seulement si les dépendances ont changé
 ./stop.sh && ./start.sh
 ```
