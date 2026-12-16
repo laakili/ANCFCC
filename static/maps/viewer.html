@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BINA Footprint — Carte des emprises</title>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/deck.gl@9.1.14/dist.min.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #f4f7fb; color: #1b2a3d;
+               font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #map { position: absolute; inset: 0; }
+  .panel { position: absolute; top: 12px; z-index: 2; width: 280px; max-height: calc(100% - 48px); overflow-y: auto;
+           background: rgba(255,255,255,.96); border: 1px solid #dce3ec; border-top: 4px solid #1f3a5f; border-radius: 10px;
+           padding: 12px 14px; box-shadow: 0 6px 24px rgba(31,58,95,.18); box-sizing: border-box; }
+  #left { left: 12px; }
+  #right { right: 56px; border-top-color: #5e9e3a; }
+  .panel h1 { font-size: 15px; margin: 0 0 4px; color: #1f3a5f; }
+  .panel h2 { font-size: 13px; margin: 14px 0 6px; color: #1f3a5f; padding-bottom: 4px; border-bottom: 1px solid #dce3ec; }
+  #right h2:first-child { margin-top: 0; }
+  .muted { color: #5d6b7e; font-size: 12px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 10px 0; }
+  .stats b { display: block; font-size: 15px; color: #1f3a5f; font-variant-numeric: tabular-nums; }
+  label { display: block; margin-top: 8px; font-size: 12px; color: #34465c; }
+  label.inline { display: flex; gap: 6px; align-items: center; }
+  input[type=range], input[type=checkbox] { accent-color: #1f3a5f; }
+  input[type=range] { width: 100%; }
+  select { width: 100%; margin-top: 4px; padding: 5px 6px; border: 1px solid #c9d6e6; border-radius: 6px;
+           background: #fff; color: #1b2a3d; font: inherit; }
+  .legend { height: 10px; border-radius: 3px; margin-top: 4px; }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: #5d6b7e; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+  #status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            z-index: 3; background: rgba(244,247,251,.92); color: #1f3a5f; font-size: 15px; }
+  .tip { font: 12px/1.5 system-ui, sans-serif; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button { font: inherit; padding: 7px 8px; border-radius: 7px; border: 1px solid #c9d6e6; background: #fff;
+           color: #1f3a5f; cursor: pointer; }
+  button:hover { background: #eef3f9; }
+  button.on { background: #eaf4e3; border-color: #5e9e3a; color: #3e6e22; font-weight: 600; }
+  button.primary { background: #1f3a5f; border-color: #1f3a5f; color: #fff; font-weight: 600; width: 100%; margin-top: 10px; }
+  button.primary:hover { background: #2b4c78; }
+  button:disabled { opacity: .45; cursor: default; }
+  #zone { margin-top: 8px; padding: 8px; border-radius: 7px; background: #f4f7fb; font-size: 12px; }
+  #result { margin-top: 10px; font-size: 12px; }
+  #result .ok { padding: 8px; border-radius: 7px; background: #eaf4e3; border: 1px solid #b9d9a5; }
+  #result .err { padding: 8px; border-radius: 7px; background: #fdecec; border: 1px solid #f3b8b8; color: #8a1f1f; }
+  #result a { color: #1f3a5f; font-weight: 600; }
+  #result, #result * { overflow-wrap: anywhere; }
+  #right { overflow-x: hidden; }
+  .hint { margin-top: 6px; font-size: 11.5px; color: #5d6b7e; }
+  .maplibregl-canvas.drawing, .drawing .maplibregl-canvas { cursor: crosshair !important; }
+  a.switch { display: block; margin-top: 10px; font-size: 12px; color: #2f6db5; text-decoration: none; }
+  a.switch:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="panel" id="left">
+  <div style="margin-bottom:10px"><img src="../brand/crts_logo.png" alt="Centre Royal de Télédétection Spatiale" style="display:block;width:100%;height:auto"></div>
+  <h1 id="title">Carte des emprises du bâti</h1>
+  <div class="muted" id="sub"></div>
+  <div class="stats" id="stats"></div>
+  <div id="legendBox"></div>
+
+  <h2>Couches</h2>
+  <label>Bâtiments
+    <select id="bstyle">
+      <option value="fill">Remplissage + contour</option>
+      <option value="line">Contours seulement</option>
+      <option value="off">Masqués</option>
+    </select></label>
+  <label>Opacité des bâtiments : <span id="v_bop">70 %</span>
+    <input id="bop" type="range" min="0.1" max="1" step="0.05" value="0.7"></label>
+  <label class="inline"><input type="checkbox" id="rshow"> <span id="rlabel">Raster</span></label>
+  <label>Opacité du raster : <span id="v_rop">85 %</span>
+    <input id="rop" type="range" min="0.1" max="1" step="0.05" value="0.85"></label>
+  <label>Fond de carte
+    <select id="basemap">
+      <option value="positron">Plan clair</option>
+      <option value="voyager">Plan détaillé (Voyager)</option>
+      <option value="dark">Plan sombre</option>
+      <option value="satellite">Satellite (Esri)</option>
+      <option value="hybrid">Satellite + noms (Esri)</option>
+      <option value="osm">OpenStreetMap</option>
+      <option value="none">Aucun</option>
+    </select></label>
+</div>
+
+<div class="panel" id="right">
+  <h2>Extraction d'une zone → QGIS</h2>
+  <div class="btns">
+    <button id="b_poly" title="Clic = ajouter un sommet · double-clic ou clic sur le 1er sommet = terminer">✏ Polygone</button>
+    <button id="b_rect" title="Deux clics : coins opposés">▭ Rectangle</button>
+  </div>
+  <div class="btns" style="margin-top:6px">
+    <button id="b_undo" disabled>↶ Dernier sommet</button>
+    <button id="b_clear" disabled>✕ Effacer</button>
+  </div>
+  <div class="hint" id="hint">Choisis un outil puis dessine la zone sur la carte.</div>
+  <div id="zone" hidden></div>
+  <label>Format
+    <select id="fmt">
+      <option value="gpkg">GeoPackage (.gpkg) — conseillé</option>
+      <option value="shp">Shapefile (.shp)</option>
+      <option value="geojson">GeoJSON (WGS 84)</option>
+    </select></label>
+  <label>Géométrie
+    <select id="mode">
+      <option value="intersect">Bâtiments entiers touchant la zone</option>
+      <option value="clip">Bâtiments découpés à la limite</option>
+    </select></label>
+  <label class="inline"><input type="checkbox" id="xraster"> <span id="xrlabel">Inclure le raster</span></label>
+  <button class="primary" id="b_go" disabled>⬇ Extraire et télécharger</button>
+  <div id="result"></div>
+</div>
+<div id="status">Chargement…</div>
+
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const status = $("status");
+  const fail = (msg) => { status.textContent = msg; status.style.color = "#b42318"; };
+  if (!window.deck || !window.maplibregl) { fail("Impossible de charger deck.gl / MapLibre (accès Internet aux CDN requis)."); return; }
+  const qs = new URLSearchParams(location.search);
+  const job = qs.get("job");
+  if (!job || !/^[\w.\-]+$/.test(job)) { fail("Paramètre ?job= manquant."); return; }
+  const API = `${location.protocol}//${location.hostname}:${qs.get("api") || 8510}`;
+  const fmt = (v) => v.toLocaleString("fr-FR");
+
+  // ── chargement de la scène binaire ──
+  const base = `./${job}/`;
+  let meta, buf;
+  try {
+    meta = await (await fetch(base + "scene.json", { cache: "no-cache" })).json();
+    const resp = await fetch(base + "scene.bin", { cache: "no-cache" });
+    const reader = resp.body.getReader(), chunks = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      status.textContent = `Chargement des bâtiments… ${Math.round(100 * got / meta.bytes)} % (${(meta.bytes / 1048576).toFixed(0)} Mo)`;
+    }
+    buf = new Uint8Array(got); let o = 0;
+    for (const c of chunks) { buf.set(c, o); o += c.length; }
+  } catch (e) { fail("Carte introuvable : prépare-la depuis l'application. (" + e + ")"); return; }
+  const V = {}; let off = 0;
+  const T = { float32: Float32Array, uint32: Uint32Array, uint8: Uint8Array };
+  for (const [name, type, n] of meta.layout) {
+    const C = T[type];
+    off = Math.ceil(off / C.BYTES_PER_ELEMENT) * C.BYTES_PER_ELEMENT;
+    V[name] = new C(buf.buffer, off, n); off += n * C.BYTES_PER_ELEMENT;
+  }
+  const N = meta.n_polygons, S = V.startIndices, P = V.positions, NV = P.length / 2;
+  const [lon0, lat0] = meta.origin, bb = meta.bbox;
+
+  // ── textes ──
+  $("sub").textContent = "BINA-Detect → BINA-Seg · " + (meta.src || "").split("/").pop();
+  $("stats").innerHTML = [["Bâtiments", fmt(meta.n_buildings)], ["Surface bâtie", (meta.built_m2 / 1e6).toFixed(2) + " km²"]]
+    .map(([a, b]) => `<div><span class="muted">${a}</span><b>${b}</b></div>`).join("");
+  $("legendBox").innerHTML = `<div class="muted"><span class="swatch" style="background:#f97316"></span>Bâtiment détecté
+    <span class="swatch" style="background:#1f3a5f;margin-left:10px"></span>Zone d'extraction</div>`;
+  $("rlabel").textContent = "Orthophoto source";
+  $("xrlabel").textContent = "Inclure l'orthophoto découpée (GeoTIFF, ≤ 3 km²)";
+  $("rshow").checked = true;
+
+  // ── attributs par sommet (mode binaire deck.gl) ──
+  const vColor = new Uint8Array(4 * NV);
+  for (let v = 0; v < NV; v++) { vColor[4 * v] = 249; vColor[4 * v + 1] = 115; vColor[4 * v + 2] = 22; vColor[4 * v + 3] = 255; }
+  const data = {
+    length: N, startIndices: S,
+    attributes: { getPolygon: { value: P, size: 2 }, getFillColor: { value: vColor, size: 4, normalized: true } },
+  };
+  const pathData = { length: N, startIndices: S, attributes: { getPath: { value: P, size: 2 } } };
+
+  // ── fonds de carte ──
+  const raster = (tiles, attribution, maxzoom = 19) => ({
+    version: 8,
+    glyphs: "https://basemaps.cartocdn.com/fonts/{fontstack}/{range}.pbf",
+    sources: { r: { type: "raster", tiles, tileSize: 256, maxzoom, attribution } },
+    layers: [{ id: "r", type: "raster", source: "r" }],
+  });
+  const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+  const ESRI_ATTR = "Imagerie © Esri, Maxar, Earthstar Geographics";
+  const BASEMAPS = {
+    positron: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+    voyager: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+    dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+    satellite: raster([ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], ESRI_ATTR),
+    hybrid: (() => {
+      const s = raster([ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"], ESRI_ATTR);
+      s.sources.lbl = { type: "raster", tileSize: 256, maxzoom: 19,
+        tiles: [ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"] };
+      s.layers.push({ id: "lbl", type: "raster", source: "lbl" });
+      return s;
+    })(),
+    osm: raster(["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], "© contributeurs OpenStreetMap"),
+    none: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#eef2f7" } }] },
+  };
+  const LS = "binafp.basemap";
+  let bmKey = "positron";
+  try { const k = localStorage.getItem(LS); if (k && BASEMAPS[k]) bmKey = k; } catch (e) {}
+  $("basemap").value = bmKey;
+
+  const map = new maplibregl.Map({
+    container: "map", style: BASEMAPS[bmKey],
+    bounds: [[bb[0], bb[1]], [bb[2], bb[3]]], fitBoundsOptions: { padding: 40 },
+    maxPitch: 0, dragRotate: false, pitchWithRotate: false,
+  });
+  map.touchZoomRotate.disableRotation();
+  window.binaMap = map;
+
+  // raster de l'application (orthophoto ou hauteur) servi par map_api
+  const RID = "bina-raster";
+  let rop = 0.85;
+  const addRaster = () => {
+    if (map.getSource(RID)) return;
+    map.addSource(RID, {
+      type: "raster", tileSize: 256, bounds: bb, maxzoom: 21,
+      tiles: [`${API}/tiles/${job}/{z}/{x}/{y}.webp`],
+      attribution: "Orthophoto source",
+    });
+    map.addLayer({ id: RID, type: "raster", source: RID,
+      layout: { visibility: $("rshow").checked ? "visible" : "none" },
+      paint: { "raster-opacity": rop, "raster-fade-duration": 0 } });
+  };
+  map.on("style.load", addRaster);
+
+  // ── dessin de la zone ──
+  let tool = null, pts = [], closed = false, cursor = null;
+  let bstyle = "fill", bop = 0.7;
+
+  const layers = () => {
+    const L = [];
+    const common = { coordinateSystem: deck.COORDINATE_SYSTEM.LNGLAT_OFFSETS, coordinateOrigin: [lon0, lat0, 0] };
+    if (bstyle === "fill") {
+      L.push(new deck.SolidPolygonLayer({
+        id: "fill", data, _normalize: false, _windingOrder: "CCW", ...common,
+        opacity: bop * 0.55, pickable: !tool, autoHighlight: true, highlightColor: [56, 189, 248, 230],
+      }));
+    }
+    if (bstyle !== "off") {
+      L.push(new deck.PathLayer({
+        id: "line", data: pathData, _pathType: "loop", ...common,
+        getColor: [234, 88, 12, 255], widthUnits: "pixels", getWidth: 1,
+        widthMinPixels: 1, opacity: bstyle === "line" ? Math.min(1, bop + 0.2) : bop * 0.8,
+        pickable: bstyle === "line" && !tool, autoHighlight: true, highlightColor: [56, 189, 248, 255],
+      }));
+    }
+    const ring = closed ? pts : (cursor && tool === "poly" ? [...pts, cursor] : pts);
+    if (ring.length >= 3) {
+      L.push(new deck.PolygonLayer({
+        id: "zone", data: [{ p: ring }], getPolygon: d => d.p, filled: true, stroked: true,
+        getFillColor: [31, 58, 95, closed ? 45 : 25], getLineColor: [31, 58, 95, 255],
+        lineWidthUnits: "pixels", getLineWidth: 2.5,
+      }));
+    } else if (ring.length === 2) {
+      L.push(new deck.PathLayer({ id: "zone-l", data: [{ p: ring }], getPath: d => d.p,
+        getColor: [31, 58, 95, 255], widthUnits: "pixels", getWidth: 2.5 }));
+    }
+    if (pts.length && !closed) {
+      L.push(new deck.ScatterplotLayer({
+        id: "vtx", data: pts.map((p, i) => ({ p, first: i === 0 })), getPosition: d => d.p,
+        radiusUnits: "pixels", getRadius: d => d.first ? 6 : 4, stroked: true, lineWidthUnits: "pixels",
+        getLineWidth: 2, getFillColor: d => d.first ? [94, 158, 58, 255] : [255, 255, 255, 255],
+        getLineColor: [31, 58, 95, 255],
+      }));
+    }
+    return L;
+  };
+
+  const overlay = new deck.MapboxOverlay({
+    interleaved: false, layers: layers(),
+    getTooltip: ({ index, layer }) => {
+      if (index < 0 || !layer || (layer.id !== "fill" && layer.id !== "line")) return null;
+      let html = `<div class="tip"><div style="color:#94a3b8">Bâtiment ${V.ids[index]}</div>`;
+      html += `<b style="color:#1f3a5f">Surface</b> ${V.area[index].toFixed(0)} m²`;
+      return { html: html + "</div>", style: { background: "#fff", color: "#1b2a3d", border: "1px solid #dce3ec",
+        borderRadius: "6px", padding: "6px 8px", boxShadow: "0 2px 8px rgba(31,58,95,.15)" } };
+    },
+  });
+  map.addControl(overlay);
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
+  map.on("load", () => status.remove());
+  setTimeout(() => status.isConnected && status.remove(), 15000);
+  const refresh = () => overlay.setProps({ layers: layers() });
+
+  // aire (m²) et nombre approx. de bâtiments (1er sommet dans la zone)
+  const areaM2 = (ring) => {
+    const k = 111320, c = Math.cos(lat0 * Math.PI / 180); let s = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const [x1, y1] = ring[i], [x2, y2] = ring[(i + 1) % ring.length];
+      s += (x1 * k * c) * (y2 * k) - (x2 * k * c) * (y1 * k);
+    }
+    return Math.abs(s) / 2;
+  };
+  const countInside = (ring) => {
+    const r = ring.map(([x, y]) => [x - lon0, y - lat0]);
+    let xs = r.map(p => p[0]), ys = r.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    let n = 0;
+    for (let i = 0; i < N; i++) {
+      const v = S[i], x = P[2 * v], y = P[2 * v + 1];
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      let inside = false;
+      for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
+        if ((r[a][1] > y) !== (r[b][1] > y) &&
+            x < (r[b][0] - r[a][0]) * (y - r[a][1]) / (r[b][1] - r[a][1]) + r[a][0]) inside = !inside;
+      }
+      if (inside) n++;
+    }
+    return { n };
+  };
+
+  const setTool = (t) => {
+    tool = t; closed = false; pts = []; cursor = null; $("result").innerHTML = "";
+    $("b_poly").classList.toggle("on", t === "poly");
+    $("b_rect").classList.toggle("on", t === "rect");
+    map.getCanvasContainer().classList.toggle("drawing", !!t);
+    if (t) map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+    $("hint").textContent = t === "poly"
+      ? "Clic : ajouter un sommet · double-clic ou clic sur le sommet vert : terminer · Échap : annuler"
+      : t === "rect" ? "Clic sur un coin, puis clic sur le coin opposé · Échap : annuler"
+      : "Choisis un outil puis dessine la zone sur la carte.";
+    updateZone(); refresh();
+  };
+  const finish = () => {
+    if (pts.length < 3) return;
+    closed = true; tool = null; cursor = null;
+    $("b_poly").classList.remove("on"); $("b_rect").classList.remove("on");
+    map.getCanvasContainer().classList.remove("drawing");
+    setTimeout(() => map.doubleClickZoom.enable(), 300);
+    $("hint").textContent = "Zone prête. Choisis le format puis lance l'extraction.";
+    updateZone(); refresh();
+  };
+  const updateZone = () => {
+    $("b_undo").disabled = !pts.length || closed;
+    $("b_clear").disabled = !pts.length;
+    $("b_go").disabled = !closed;
+    if (!closed) { $("zone").hidden = true; return; }
+    const a = areaM2(pts), c = countInside(pts);
+    $("zone").hidden = false;
+    $("zone").innerHTML = `<b>${pts.length} sommets</b> · ${a > 1e5 ? (a / 1e6).toFixed(3) + " km²" : fmt(Math.round(a)) + " m²"}<br>` +
+      `≈ ${fmt(c.n)} bâtiment(s)`;
+  };
+
+  map.on("click", (e) => {
+    if (!tool) return;
+    const p = [e.lngLat.lng, e.lngLat.lat];
+    if (tool === "rect") {
+      if (!pts.length) { pts = [p]; refresh(); updateZone(); return; }
+      const [a] = pts;
+      pts = [a, [p[0], a[1]], p, [a[0], p[1]]];
+      finish(); return;
+    }
+    if (pts.length) {
+      const q = map.project(pts[pts.length - 1]), f = map.project(pts[0]);
+      if (Math.hypot(q.x - e.point.x, q.y - e.point.y) < 4) return;        // 2e clic du double-clic
+      if (pts.length >= 3 && Math.hypot(f.x - e.point.x, f.y - e.point.y) < 10) { finish(); return; }
+    }
+    pts.push(p); updateZone(); refresh();
+  });
+  map.on("dblclick", (e) => { if (tool === "poly") { e.preventDefault(); finish(); } });
+  map.on("mousemove", (e) => {
+    if (!tool || !pts.length) return;
+    cursor = [e.lngLat.lng, e.lngLat.lat];
+    if (tool === "rect") {
+      const [a] = pts; cursor = null;
+      const ring = [a, [e.lngLat.lng, a[1]], [e.lngLat.lng, e.lngLat.lat], [a[0], e.lngLat.lat]];
+      overlay.setProps({ layers: layers().concat([new deck.PolygonLayer({ id: "rect-prev", data: [{ p: ring }],
+        getPolygon: d => d.p, getFillColor: [31, 58, 95, 25], getLineColor: [31, 58, 95, 255],
+        lineWidthUnits: "pixels", getLineWidth: 2.5 })]) });
+      return;
+    }
+    refresh();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && tool) setTool(null);
+    if (e.key === "Backspace" && tool === "poly" && pts.length) { pts.pop(); updateZone(); refresh(); }
+  });
+  $("b_poly").onclick = () => setTool(tool === "poly" ? null : "poly");
+  $("b_rect").onclick = () => setTool(tool === "rect" ? null : "rect");
+  $("b_undo").onclick = () => { pts.pop(); updateZone(); refresh(); };
+  $("b_clear").onclick = () => setTool(null);
+
+  // ── extraction ──
+  $("b_go").onclick = async () => {
+    const btn = $("b_go"), res = $("result");
+    btn.disabled = true; btn.textContent = "Extraction en cours…"; res.innerHTML = "";
+    try {
+      const r = await fetch(API + "/extract", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job, polygon: pts, fmt: $("fmt").value, mode: $("mode").value,
+                               raster: $("xraster").checked }),
+      });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || r.status);
+      const s = j.stats;
+      let html = `<div class="ok"><b>${fmt(s.n)} bâtiment(s)</b> · ${s.area_km2.toFixed(3)} km² · bâti ${s.built_pct.toFixed(1)} %`;
+      html += `<br><span class="muted">${j.files.join(", ")} · ${j.size_mb.toFixed(1)} Mo</span>`;
+      html += `<br><a href="${API + j.url}">⬇ ${j.name}</a></div>`;
+      for (const w of j.warnings) html += `<div class="err" style="margin-top:6px">${w}</div>`;
+      res.innerHTML = html;
+      location.href = API + j.url;
+    } catch (e) {
+      res.innerHTML = `<div class="err">Extraction impossible : ${e.message || e}<br>` +
+        `<span class="muted">Service ${API} injoignable ? Rouvre la carte depuis l'application.</span></div>`;
+    } finally {
+      btn.disabled = !closed; btn.textContent = "⬇ Extraire et télécharger";
+    }
+  };
+
+  // ── réglages des couches ──
+  $("bstyle").onchange = (e) => { bstyle = e.target.value; refresh(); };
+  $("bop").oninput = (e) => { bop = +e.target.value; $("v_bop").textContent = Math.round(bop * 100) + " %"; refresh(); };
+  $("rshow").onchange = (e) => map.getLayer(RID) && map.setLayoutProperty(RID, "visibility", e.target.checked ? "visible" : "none");
+  $("rop").oninput = (e) => {
+    rop = +e.target.value; $("v_rop").textContent = Math.round(rop * 100) + " %";
+    map.getLayer(RID) && map.setPaintProperty(RID, "raster-opacity", rop);
+  };
+  $("basemap").onchange = (e) => {
+    bmKey = e.target.value; map.setStyle(BASEMAPS[bmKey]);
+    try { localStorage.setItem(LS, bmKey); } catch (err) {}
+  };
+})();
+</script>
+</body>
+</html>

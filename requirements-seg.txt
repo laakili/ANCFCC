@@ -1,0 +1,12 @@
+# Paquets pip de l'environnement « bina-seg » (en plus de torch et du paquet sam3)
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.0
+opencv-python-headless>=4.9
+Pillow>=10.3
+numpy>=1.26,<2
+einops
+pycocotools
+psutil
+timm
+huggingface_hub

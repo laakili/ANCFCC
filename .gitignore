@@ -1,0 +1,23 @@
+# Configuration locale
+.env
+
+# Poids des modèles (livrés à part : scripts/fetch_models.sh)
+models/*
+!models/README.md
+*.pt
+*.pth
+
+# Données, résultats, exécution
+data/*
+!data/.gitkeep
+results/
+run/
+static/maps/*/
+static/basemaps/
+third_party/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/

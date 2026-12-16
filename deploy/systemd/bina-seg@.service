@@ -1,0 +1,16 @@
+# Instance BINA-Seg (SAM 3 fine-tuné) sur le port %i — ex. bina-seg@8078
+[Unit]
+Description=BINA Footprint - BINA-Seg (SAM 3) port %i
+After=network.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__ROOT__
+Environment=SAM3_PORT=%i
+ExecStart=__ROOT__/scripts/run_seg_service.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

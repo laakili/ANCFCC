@@ -1,0 +1,8 @@
+# Environnement du micro-service BINA-Seg (SAM 3 fine-tuné).
+# PyTorch (CUDA 12.8) et le paquet sam3 sont installés par scripts/install.sh.
+name: bina-seg
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip

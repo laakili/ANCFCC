@@ -1,0 +1,10 @@
+# Paquets pip de l'environnement « bina-app » (la pile SIG vient de conda-forge : envs/app.yml)
+streamlit==1.59.1
+pydeck==0.9.3
+starlette==1.3.1
+uvicorn==0.51.0
+opencv-python-headless==4.9.0.80
+torch==2.2.2
+torchvision==0.17.2
+ultralytics==8.4.90
+pytest

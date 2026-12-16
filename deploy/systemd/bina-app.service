@@ -1,0 +1,17 @@
+# Application web BINA Footprint (Streamlit)
+[Unit]
+Description=BINA Footprint - application web
+After=network.target bina-seg@__SEG_PORT__.service
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__ROOT__
+EnvironmentFile=-__ROOT__/.env
+Environment=PYTHONNOUSERSITE=1
+ExecStart=__APP_PY__ -m streamlit run app.py --server.port ${BINA_APP_PORT} --server.address 0.0.0.0 --server.headless true
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+# Service carte BINA Footprint (tuiles de l'orthophoto + extraction de zone pour QGIS)
+[Unit]
+Description=BINA Footprint - service carte
+After=network.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__ROOT__
+EnvironmentFile=-__ROOT__/.env
+Environment=PYTHONNOUSERSITE=1
+ExecStart=__APP_PY__ -m uvicorn bina.web.map_api:app --host 0.0.0.0 --port ${BINA_MAP_API_PORT} --log-level warning
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
